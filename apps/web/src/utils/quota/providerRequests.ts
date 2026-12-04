@@ -50,6 +50,7 @@ import {
   XAI_OFFICIAL_API_BASE_URL,
   XAI_OFFICIAL_API_ME_URL,
   XAI_REQUEST_HEADERS,
+  normalizeXaiInferenceUserAgent,
 } from './constants';
 import { buildAntigravityQuotaGroups, buildKimiQuotaRows } from './builders';
 import { createStatusError, formatQuotaResetTime, getStatusFromError } from './formatters';
@@ -1170,7 +1171,10 @@ const resolveXaiInferenceRequest = (
     Authorization: 'Bearer $TOKEN$',
     Accept: 'application/json',
     'Content-Type': 'application/json',
-    'User-Agent': normalizeStringValue(userAgent) || XAI_INFERENCE_USER_AGENT,
+    'User-Agent': normalizeXaiInferenceUserAgent(
+      normalizeStringValue(userAgent),
+      XAI_INFERENCE_USER_AGENT
+    ),
   };
   const targetsCliChatProxy =
     usesCliChatProxy || sameXaiBaseUrl(baseUrl, XAI_CLI_CHAT_PROXY_BASE_URL);

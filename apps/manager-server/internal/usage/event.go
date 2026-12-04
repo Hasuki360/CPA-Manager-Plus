@@ -539,8 +539,15 @@ func NormalizeRaw(raw []byte) (Event, error) {
 	provider := readString(record, "provider", "type", "auth_type", "authType")
 	executorType := readString(record, "executor_type", "executorType")
 	authType := readString(record, "auth_type", "authType")
-	requestServiceTier := readString(record, "request_service_tier", "requestServiceTier", "service_tier", "serviceTier")
-	responseServiceTier := readString(record, "response_service_tier", "responseServiceTier")
+	// CPA v8.0.39+ reports effective_service_tier: the tier actually sent
+	// upstream after protocol translation and payload rules. service_tier keeps
+	// the client's original value, which stays "auto" when a payload override
+	// injects priority, so the effective tier wins whenever CPA provides it.
+	requestServiceTier := firstTrimmedString(record, "effective_service_tier", "effectiveServiceTier")
+	if requestServiceTier == "" {
+		requestServiceTier = firstTrimmedString(record, "request_service_tier", "requestServiceTier", "service_tier", "serviceTier")
+	}
+	responseServiceTier := firstTrimmedString(record, "response_service_tier", "responseServiceTier")
 	authProviderSnapshot := readString(record, "auth_provider_snapshot", "authProviderSnapshot")
 	usageContext := CacheInputContext{
 		ExplicitMode:     cacheInputModeFromRecord(record),
@@ -836,6 +843,18 @@ func readString(record map[string]any, keys ...string) string {
 	default:
 		return strings.TrimSpace(fmt.Sprint(value))
 	}
+}
+
+func firstTrimmedString(record map[string]any, keys ...string) string {
+	for _, key := range keys {
+		if _, ok := record[key]; !ok {
+			continue
+		}
+		if trimmed := readString(record, key); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
 }
 
 func readStringFromNested(record map[string]any, parent string, keys ...string) string {
