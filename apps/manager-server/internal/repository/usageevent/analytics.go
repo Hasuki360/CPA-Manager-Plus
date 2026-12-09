@@ -1163,7 +1163,7 @@ group by
 	coalesce(nullif(auth_provider_snapshot, ''), nullif(provider, ''), ''),
 	coalesce(auth_index, ''),
 	coalesce(source_hash, '')
-order by 1, 2, 5, 4, 6`, args...)
+order by 1, 2, 5, 4, 6, 3`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -1469,7 +1469,7 @@ func (r *repository) AccountModelStatsWithFilter(ctx context.Context, filter Ana
 select
 	coalesce(account_snapshot, ''),
 	coalesce(auth_label_snapshot, ''),
-	coalesce(nullif(auth_provider_snapshot, ''), provider, ''),
+	coalesce(nullif(trim(auth_provider_snapshot), ''), provider, ''),
 	coalesce(max(provider), ''),
 	coalesce(max(auth_provider_snapshot), ''),
 	coalesce(auth_index, ''),
@@ -1499,7 +1499,7 @@ select
 	avg(nullif(latency_ms, 0)),
 	count(nullif(latency_ms, 0))
 from banded_usage_events `+where+`
-group by account_snapshot, auth_label_snapshot, coalesce(nullif(auth_provider_snapshot, ''), provider, ''), auth_index, source_hash, model, billing_model, pricing_model_value, context_threshold_tokens_value, coalesce(service_tier, '')
+group by account_snapshot, auth_label_snapshot, coalesce(nullif(trim(auth_provider_snapshot), ''), provider, ''), auth_index, source_hash, model, billing_model, pricing_model_value, context_threshold_tokens_value, coalesce(service_tier, '')
 order by max(timestamp_ms) desc, count(*) desc`, args...)
 	if err != nil {
 		return nil, err
@@ -2733,14 +2733,8 @@ func addProviderCondition(values []string, conditions *[]string, args *[]any) {
 		return
 	}
 	encoded := encodeJSONFilterValues(normalized)
-	providerConditions := []string{
-		"lower(coalesce(provider, '')) in (select value from json_each(?))",
-		"lower(coalesce(auth_provider_snapshot, '')) in (select value from json_each(?))",
-	}
-	*conditions = append(*conditions, "("+strings.Join(providerConditions, " or ")+")")
-	for range providerConditions {
-		*args = append(*args, encoded)
-	}
+	*conditions = append(*conditions, "lower(trim(coalesce(nullif(trim(auth_provider_snapshot), ''), provider, ''))) in (select value from json_each(?))")
+	*args = append(*args, encoded)
 }
 
 func addAccountCondition(values []string, conditions *[]string, args *[]any) {
